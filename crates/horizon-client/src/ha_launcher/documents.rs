@@ -109,12 +109,12 @@ pub fn poll() -> Option<Notice> {
 }
 pub fn begin(kind: Kind, home: PathBuf) -> std::result::Result<(), String> {
     if busy() {
-        return Err("Finish or cancel the current import first".into());
+        return Err(crate::lang::ui("Finish or cancel the current import first").into());
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
     let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access the Android import cache")?
+        .ok_or(crate::lang::ui("Could not access the Android import cache"))?
         .join("content-imports");
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind,
@@ -125,9 +125,12 @@ pub fn begin(kind: Kind, home: PathBuf) -> std::result::Result<(), String> {
     });
     if !crate::ha_launcher::native_ime::pick_document() {
         picker_failed("Android document picker is unavailable");
-        return Err("Android document picker is unavailable".into());
+        return Err(crate::lang::ui("Android document picker is unavailable").into());
     }
-    notice(format!("Choose a {} file", kind.label()), false);
+    notice(
+        crate::lang::fmt("Choose a {} file", &[&crate::lang::ui(kind.label())]),
+        false,
+    );
     Ok(())
 }
 pub fn picker_failed(error: &str) {
@@ -139,12 +142,12 @@ pub fn begin_appearance(
     kind: crate::ha_launcher::skins::library::Kind,
 ) -> std::result::Result<(), String> {
     if busy() {
-        return Err("Finish or cancel the current import first".into());
+        return Err(crate::lang::ui("Finish or cancel the current import first").into());
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
     let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access Android's import cache")?
+        .ok_or(crate::lang::ui("Could not access Android's import cache"))?
         .join("appearance-imports");
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
@@ -155,7 +158,7 @@ pub fn begin_appearance(
     });
     if !crate::ha_launcher::native_ime::pick_document() {
         picker_failed("Android document picker is unavailable");
-        return Err("Android document picker is unavailable".into());
+        return Err(crate::lang::ui("Android document picker is unavailable").into());
     }
     notice("Choose a skin or cape PNG", false);
     Ok(())
@@ -164,12 +167,12 @@ pub fn begin_appearance(
 /// Opens Android's `ACTION_OPEN_DOCUMENT` picker to import a file directly into `target_dir`.
 pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
     if busy() {
-        return Err("Finish or cancel the current import first".into());
+        return Err(crate::lang::ui("Finish or cancel the current import first").into());
     }
     CANCEL.store(false, Ordering::Relaxed);
     crate::ha_launcher::platform::hide();
     let cache = crate::ha_launcher::platform::cache_dir()
-        .ok_or("Could not access the Android import cache")?
+        .ok_or(crate::lang::ui("Could not access the Android import cache"))?
         .join("file-manager-imports");
     STATE.lock().unwrap_or_else(|e| e.into_inner()).request = Some(Request {
         kind: Kind::Packs,
@@ -180,7 +183,7 @@ pub fn begin_into_dir(target_dir: PathBuf) -> std::result::Result<(), String> {
     });
     if !crate::ha_launcher::native_ime::pick_document() {
         picker_failed("Android document picker is unavailable");
-        return Err("Android document picker is unavailable".into());
+        return Err(crate::lang::ui("Android document picker is unavailable").into());
     }
     notice("Choose a file to import into this folder", false);
     Ok(())
@@ -194,16 +197,17 @@ pub fn export_file(
 ) -> std::result::Result<String, String> {
     let meta = std::fs::symlink_metadata(file_path).map_err(|e| e.to_string())?;
     if meta.file_type().is_symlink() || !meta.is_file() {
-        return Err("Only regular files can be exported.".into());
+        return Err(crate::lang::ui("Only regular files can be exported.").into());
     }
     let file_name = file_path
         .file_name()
         .and_then(|s| s.to_str())
-        .ok_or("Invalid filename")?;
+        .ok_or(crate::lang::ui("Invalid filename"))?;
     if file_name.to_ascii_lowercase().ends_with(".png") {
         let _ = crate::ha_launcher::gallery::save(file_path);
-        return Ok(format!(
-            "Exporting '{file_name}' to Pictures/HorizonAndroid..."
+        return Ok(crate::lang::fmt(
+            "Exporting '{}' to Pictures/HorizonAndroid...",
+            &[&file_name],
         ));
     }
     let rel_str = file_path
@@ -225,12 +229,14 @@ pub fn export_file(
         crate::ha_launcher::document_store::ROOT.into()
     };
     if crate::ha_launcher::platform::open_documents(&saf_folder) {
-        Ok(format!(
-            "Opened '{file_name}' in Android Files for sharing/export."
+        Ok(crate::lang::fmt(
+            "Opened '{}' in Android Files for sharing/export.",
+            &[&file_name],
         ))
     } else {
-        Ok(format!(
-            "Ready to export '{file_name}' via system Files > Starling."
+        Ok(crate::lang::fmt(
+            "Ready to export '{}' via system Files > Starling.",
+            &[&file_name],
         ))
     }
 }
@@ -298,12 +304,24 @@ pub fn document_result(
             })();
             STATE.lock().unwrap_or_else(|e| e.into_inner()).working = false;
             if let Err(error) = result {
-                notice(format!("Import failed: {error}"), false);
+                notice(
+                    crate::lang::fmt(
+                        "Import failed: {}",
+                        &[&crate::lang::ui_text(&error.to_string())],
+                    ),
+                    false,
+                );
             }
         });
     if let Err(error) = spawned {
         STATE.lock().unwrap_or_else(|e| e.into_inner()).working = false;
-        notice(format!("Import failed: {error}"), false);
+        notice(
+            crate::lang::fmt(
+                "Import failed: {}",
+                &[&crate::lang::ui_text(&error.to_string())],
+            ),
+            false,
+        );
     }
 }
 fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()> {
@@ -314,14 +332,14 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
             .file_type()
             .is_symlink()
         {
-            return Err("Refusing a redirected destination folder".into());
+            return Err(crate::lang::ui("Refusing a redirected destination folder").into());
         }
         std::fs::create_dir_all(&request.cache)?;
         if std::fs::symlink_metadata(&request.cache)?
             .file_type()
             .is_symlink()
         {
-            return Err("Refusing a redirected import cache".into());
+            return Err(crate::lang::ui("Refusing a redirected import cache").into());
         }
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
         let staged = request.cache.join(format!(".import-fm-{stamp}.part"));
@@ -331,13 +349,16 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
                 .create_new(true)
                 .open(&staged)?;
             content_files::copy_bounded(&mut input, &mut output, |bytes| {
-                notice(format!("Importing {name}: {} KiB", bytes / 1024), false);
+                notice(
+                    crate::lang::fmt("Importing {}: {} KiB", &[&name, &(bytes / 1024)]),
+                    false,
+                );
                 !CANCEL.load(Ordering::Relaxed)
             })?;
             output.sync_all()?;
             drop(output);
             if CANCEL.load(Ordering::Relaxed) {
-                return Err("Import cancelled".into());
+                return Err(crate::lang::ui("Import cancelled").into());
             }
             let dest =
                 crate::ha_launcher::document_store::unique_destination_path(&target_dir, &name)?;
@@ -351,7 +372,7 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
                 let _ = std::fs::remove_file(&staged);
             }
             notice(
-                format!("Imported '{final_name}' into current folder."),
+                crate::lang::fmt("Imported '{}' into current folder.", &[&final_name]),
                 true,
             );
             Ok(())
@@ -364,14 +385,14 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
     if let Some(kind) = request.appearance {
         use std::io::Read;
         if !name.to_ascii_lowercase().ends_with(".png") {
-            return Err("Choose a PNG skin or cape".into());
+            return Err(crate::lang::ui("Choose a PNG skin or cape").into());
         }
         let mut bytes = Vec::new();
         input
             .take(crate::ha_launcher::skins::MAX_IMPORT_BYTES as u64 + 1)
             .read_to_end(&mut bytes)?;
         if CANCEL.load(Ordering::Relaxed) {
-            return Err("Import cancelled".into());
+            return Err(crate::lang::ui("Import cancelled").into());
         }
         let mut library = crate::ha_launcher::skins::library::Library::load(&request.home)?;
         library.import(&request.home, &name, kind, &bytes)?;
@@ -382,19 +403,21 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
         return Ok(());
     }
     if !content_files::plain_name(&name) || !request.kind.accepts(&name) {
-        return Err("Selected file has the wrong extension for this folder".into());
+        return Err(
+            crate::lang::ui("Selected file has the wrong extension for this folder").into(),
+        );
     }
     let dir = request.home.join(request.kind.folder());
     std::fs::create_dir_all(&dir)?;
     if std::fs::symlink_metadata(&dir)?.file_type().is_symlink() {
-        return Err("Refusing a redirected content directory".into());
+        return Err(crate::lang::ui("Refusing a redirected content directory").into());
     }
     std::fs::create_dir_all(&request.cache)?;
     if std::fs::symlink_metadata(&request.cache)?
         .file_type()
         .is_symlink()
     {
-        return Err("Refusing a redirected import cache".into());
+        return Err(crate::lang::ui("Refusing a redirected import cache").into());
     }
     for entry in std::fs::read_dir(&request.cache)?.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -411,7 +434,10 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
             .open(&staged)?;
         content_files::copy_bounded(&mut input, &mut output, |bytes| {
             notice(
-                format!("Importing {}: {} KiB", request.kind.label(), bytes / 1024),
+                crate::lang::fmt(
+                    "Importing {}: {} KiB",
+                    &[&crate::lang::ui(request.kind.label()), &(bytes / 1024)],
+                ),
                 false,
             );
             !CANCEL.load(Ordering::Relaxed)
@@ -429,7 +455,8 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
             )
         } else if native_shader || name.to_ascii_lowercase().ends_with(".hshader") {
             let pack = horizon_shader_api::Pack::read(&staged)?;
-            horizon_shader_api::check(&pack).map_err(|e| format!("Invalid shader pack: {e:?}"))?;
+            horizon_shader_api::check(&pack)
+                .map_err(|e| crate::lang::fmt("Invalid shader pack: {}", &[&format!("{e:?}")]))?;
             let mut path = PathBuf::from(name);
             path.set_extension("hshader");
             path.to_string_lossy().into_owned()
@@ -437,10 +464,10 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
             name
         };
         if !content_files::plain_name(&name) {
-            return Err("Package has an invalid ID or filename".into());
+            return Err(crate::lang::ui("Package has an invalid ID or filename").into());
         }
         if CANCEL.load(Ordering::Relaxed) {
-            return Err("Import cancelled".into());
+            return Err(crate::lang::ui("Import cancelled").into());
         }
         let target = dir.join(name);
         if target.exists() {
@@ -456,10 +483,12 @@ fn stage(request: Request, mut input: std::fs::File, name: String) -> Result<()>
         } else {
             std::fs::rename(&staged, &target)?;
             imported(
-                format!(
+                crate::lang::fmt(
                     "Imported {} into {}. Enable it in game settings.",
-                    target.file_name().unwrap_or_default().to_string_lossy(),
-                    request.kind.label()
+                    &[
+                        &target.file_name().unwrap_or_default().to_string_lossy(),
+                        &crate::lang::ui(request.kind.label()),
+                    ],
                 ),
                 request.kind,
             );
@@ -490,13 +519,14 @@ pub fn resolve(choice: Choice) {
             && std::fs::symlink_metadata(&c.target)
                 .is_ok_and(|m| !m.is_file() || m.file_type().is_symlink())
         {
-            return Err("Cannot replace a folder or symbolic link".into());
+            return Err(crate::lang::ui("Cannot replace a folder or symbolic link").into());
         }
         if matches!(choice, Choice::KeepBoth) {
             if c.kind == Kind::Mods {
-                return Err(
-                    "A mod ID cannot be installed twice; choose Replace to update it".into(),
-                );
+                return Err(crate::lang::ui(
+                    "A mod ID cannot be installed twice; choose Replace to update it",
+                )
+                .into());
             }
             let mut stem = c
                 .target
@@ -516,7 +546,7 @@ pub fn resolve(choice: Choice) {
             let dir = c
                 .target
                 .parent()
-                .ok_or("Invalid content folder")?
+                .ok_or(crate::lang::ui("Invalid content folder"))?
                 .to_owned();
             for i in 1..=10000 {
                 let candidate = dir.join(format!("{stem} ({i}).{ext}"));
@@ -525,7 +555,7 @@ pub fn resolve(choice: Choice) {
                     break;
                 }
                 if i == 10000 {
-                    return Err("Too many filename conflicts".into());
+                    return Err(crate::lang::ui("Too many filename conflicts").into());
                 }
             }
         }
@@ -539,7 +569,13 @@ pub fn resolve(choice: Choice) {
         ),
         Err(e) => {
             let _ = std::fs::remove_file(c.staged);
-            notice(format!("Import failed: {e}"), false);
+            notice(
+                crate::lang::fmt(
+                    "Import failed: {}",
+                    &[&crate::lang::ui_text(&e.to_string())],
+                ),
+                false,
+            );
         }
     }
 }

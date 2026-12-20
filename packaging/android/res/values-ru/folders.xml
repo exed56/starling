@@ -1,0 +1,3 @@
+<resources>
+    <string name="open_folder_failed">Ни один файловый менеджер не смог открыть папку. Откройте приложение «Файлы» и выберите Starling в его меню.</string>
+</resources>

@@ -299,18 +299,18 @@ fn write(request: Request) -> Result<String> {
             pending(&mut env, &published, 0)?;
             env.call_method(request.resolver.as_obj(),"update","(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",&[JValue::Object(&row),JValue::Object(&published),JValue::Object(&JObject::null()),JValue::Object(&JObject::null())])?;
         }
-        Ok(format!(
-            "{} saved to {}/HorizonAndroid/{name}",
+        let folder = if request.report {
+            "Download"
+        } else {
+            "Pictures"
+        };
+        Ok(crate::lang::fmt(
             if request.report {
-                "Performance report"
+                "Performance report saved to {}/HorizonAndroid/{}"
             } else {
-                "Screenshot"
+                "Screenshot saved to {}/HorizonAndroid/{}"
             },
-            if request.report {
-                "Download"
-            } else {
-                "Pictures"
-            }
+            &[&folder, &name],
         ))
     })();
     if result.is_err() && !row.is_null() {

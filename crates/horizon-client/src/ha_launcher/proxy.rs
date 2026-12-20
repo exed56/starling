@@ -57,9 +57,9 @@ pub fn refuse(spec: &str) -> Option<String> {
     if horizon_port_pack::net::parse(spec).is_none()
         || horizon_port_pack::net::host_of(spec).is_none_or(str::is_empty)
     {
-        return Some(format!(
+        return Some(crate::lang::fmt(
             "{} isn't a proxy address. Write it as http://host:port or socks5://host:port.",
-            horizon_port_pack::net::redacted(spec)
+            &[&horizon_port_pack::net::redacted(spec)],
         ));
     }
     None

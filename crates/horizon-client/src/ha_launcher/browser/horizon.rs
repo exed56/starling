@@ -106,8 +106,12 @@ fn fetch_index() -> Result<(Index, String), String> {
     let at = location();
     let text = if at.starts_with("https://") {
         let response = download::agent(&at).get(&at).call().map_err(|e| match e {
-            ureq::Error::Status(code, _) => format!("The mod registry answered {code}."),
-            ureq::Error::Transport(t) => format!("The mod registry can't be reached: {t}"),
+            ureq::Error::Status(code, _) => {
+                crate::lang::fmt("The mod registry answered {}.", &[&code])
+            }
+            ureq::Error::Transport(t) => {
+                crate::lang::fmt("The mod registry can't be reached: {}", &[&t])
+            }
         })?;
         let mut text = String::new();
         response
@@ -249,9 +253,9 @@ pub fn trust_and_capabilities(id: &str) -> Vec<String> {
     let mut lines = vec![if official(p) {
         "Made by Horizon".to_owned()
     } else {
-        format!(
-            "Made by {}. Not made or endorsed by the Horizon project ({POLICY})",
-            p.authors.join(", ")
+        crate::lang::fmt(
+            "Made by {}. Not made or endorsed by the Horizon project ({})",
+            &[&p.authors.join(", "), &POLICY],
         )
     }];
     lines.push(match &p.key {
@@ -264,9 +268,9 @@ pub fn trust_and_capabilities(id: &str) -> Vec<String> {
         );
         if let Some(v) = p.versions.first() {
             let pin = v.api.split('/').nth(1).unwrap_or_default();
-            lines.push(format!(
+            lines.push(crate::lang::fmt(
                 "Built by the launcher on Horizon {}",
-                &pin[..pin.len().min(7)]
+                &[&&pin[..pin.len().min(7)]],
             ));
         }
     }
@@ -274,7 +278,7 @@ pub fn trust_and_capabilities(id: &str) -> Vec<String> {
         lines.extend(
             v.capabilities
                 .iter()
-                .map(|c| format!("May {}", c.describe())),
+                .map(|c| crate::lang::fmt("May {}", &[&crate::lang::ui(c.describe())])),
         );
         if v.capabilities.is_empty() {
             lines.push("Asks for nothing beyond its own log".into());
@@ -337,8 +341,8 @@ fn version_of(
         required: v.requires.iter().map(|r| r.id.clone()).collect(),
         blocked: index
             .revoked(&p.id, &v.file.sha256)
-            .map(|r| format!("taken down: {}", r.reason))
-            .or_else(|| needs_newer(v, level).then(|| NEEDS_NEWER.to_string())),
+            .map(|r| crate::lang::fmt("taken down: {}", &[&r.reason]))
+            .or_else(|| needs_newer(v, level).then(|| crate::lang::ui(NEEDS_NEWER).to_string())),
     }
 }
 
@@ -397,12 +401,11 @@ impl Source for Registry {
         let index = index()?;
         let p = index
             .project(id)
-            .ok_or_else(|| format!("{id} isn't in Horizon's registry."))?;
+            .ok_or_else(|| crate::lang::fmt("{} isn't in Horizon's registry.", &[&id]))?;
         project_of(p).ok_or_else(|| {
-            format!(
+            crate::lang::fmt(
                 "{} is a {} in Horizon's registry: this launcher can't install those yet.",
-                p.name,
-                p.kind.name()
+                &[&p.name, &p.kind.name()],
             )
         })
     }
@@ -411,7 +414,7 @@ impl Source for Registry {
         let index = index()?;
         let p = index
             .project(&project.id)
-            .ok_or_else(|| format!("{} isn't in Horizon's registry.", project.title))?;
+            .ok_or_else(|| crate::lang::fmt("{} isn't in Horizon's registry.", &[&project.title]))?;
         let level = crate::ha_launcher::backend::game_mod_api_level();
         Ok(p.versions
             .iter()
@@ -424,28 +427,36 @@ impl Source for Registry {
         let index = index()?;
         let p = index
             .project(&project.id)
-            .ok_or_else(|| format!("{} isn't in Horizon's registry.", project.title))?;
+            .ok_or_else(|| crate::lang::fmt("{} isn't in Horizon's registry.", &[&project.title]))?;
         let newest = p.versions.first();
         let mut body = p.description.clone();
         if let Some(v) = newest.filter(|v| !v.capabilities.is_empty()) {
-            body.push_str("\n\n## What it may do\n\n");
+            body.push_str(&format!("\n\n## {}\n\n", crate::lang::ui("What it may do")));
             for c in &v.capabilities {
-                body.push_str(&format!("- May {}\n", c.describe()));
+                body.push_str("- ");
+                body.push_str(&crate::lang::fmt("May {}", &[&crate::lang::ui(c.describe())]));
+                body.push('\n');
             }
         }
         if let Some(v) = newest.filter(|v| !v.requires.is_empty()) {
-            body.push_str(
-                "\n\n## Its mods\n\nInstalled with it into its own profile, each checked:\n\n",
-            );
+            body.push_str(&format!(
+                "\n\n## {}\n\n{}\n\n",
+                crate::lang::ui("Its mods"),
+                crate::lang::ui("Installed with it into its own profile, each checked:")
+            ));
             for r in &v.requires {
                 let found = index
                     .project(&r.id)
                     .and_then(|m| Some((m, m.versions.iter().find(|w| w.version == r.version)?)));
                 let Some((m, w)) = found else { continue };
-                let may: Vec<&str> = w.capabilities.iter().map(|c| c.describe()).collect();
+                let may: Vec<&str> = w
+                    .capabilities
+                    .iter()
+                    .map(|c| crate::lang::ui(c.describe()))
+                    .collect();
                 let may = match may.is_empty() {
                     true => String::new(),
-                    false => format!(": may {}", may.join(", ")),
+                    false => crate::lang::fmt(": may {}", &[&may.join(", ")]),
                 };
                 body.push_str(&format!("- {} {}{may}\n", m.name, w.version));
             }
@@ -563,7 +574,7 @@ fn install_from(
 ) -> Result<Vec<installed::Entry>, String> {
     let p = index
         .project(&project.id)
-        .ok_or_else(|| format!("{} isn't in Horizon's registry.", project.title))?;
+        .ok_or_else(|| crate::lang::fmt("{} isn't in Horizon's registry.", &[&project.title]))?;
     let v = newest(index, p, level)?;
     install_version(index, local, p, v, home, progress).map(|e| vec![e])
 }
@@ -586,9 +597,15 @@ fn newest<'a>(
         }
     }
     Err(match taken_down {
-        _ if too_new => format!("{} {NEEDS_NEWER}: update it first.", p.name),
-        Some(r) => format!("{} was taken down: {}", p.name, r.reason),
-        None => format!("{} has no version for {GAME} to install.", p.name),
+        _ if too_new => crate::lang::fmt(
+            "{} needs a newer Horizon than the game you play: update it first.",
+            &[&p.name],
+        ),
+        Some(r) => crate::lang::fmt("{} was taken down: {}", &[&p.name, &r.reason]),
+        None => crate::lang::fmt(
+            "{} has no version for {} to install.",
+            &[&p.name, &GAME],
+        ),
     })
 }
 
@@ -611,9 +628,12 @@ fn install_version(
     home: &Path,
     progress: &dyn Fn(&str, f32),
 ) -> Result<installed::Entry, String> {
-    let project = project_of(p).ok_or_else(|| format!("{} can't be installed here.", p.name))?;
+    let project = project_of(p).ok_or_else(|| crate::lang::fmt("{} can't be installed here.", &[&p.name]))?;
     if let Some(r) = index.revoked(&p.id, &v.file.sha256) {
-        return Err(format!("{} was taken down: {}", p.name, r.reason));
+        return Err(crate::lang::fmt(
+            "{} was taken down: {}",
+            &[&p.name, &r.reason],
+        ));
     }
     let native = p.kind == index::Kind::NativeMod;
     let relative = match native {
@@ -630,21 +650,23 @@ fn install_version(
     let taken_by = list.entries.iter().find(|e| !ours(e) && e.file == relative);
     let folder_mod = home.join(java::MODS_DIR).join(&p.id);
     if let Some(other) = taken_by {
-        return Err(format!(
-            "{relative} belongs to {}: remove it first.",
-            other.title
+        return Err(crate::lang::fmt(
+            "{} belongs to {}: remove it first.",
+            &[&relative, &other.title],
         ));
     }
     let clash = target.exists() && old.as_ref().is_none_or(|o| o.file != relative);
     if project.kind == Kind::Mod && (clash || (!native && folder_mod.exists())) {
-        return Err(format!(
+        return Err(crate::lang::fmt(
             "A mod with the id {} is already in {}: move it away first.",
-            p.id,
-            java::MODS_DIR
+            &[&p.id, &java::MODS_DIR],
         ));
     }
     if clash {
-        return Err(format!("{relative} is already there: move it away first."));
+        return Err(crate::lang::fmt(
+            "{} is already there: move it away first.",
+            &[&relative],
+        ));
     }
     let line = format!("{} {}", p.name, v.version);
     let file = &version_of(index, p, v, None).files[0];
@@ -655,7 +677,10 @@ fn install_version(
         match native {
             true => index::native::Bundle::read(&path).and_then(|b| match b.manifest.id == p.id {
                 true => Ok(trust),
-                false => Err(format!("it is {}, not {}", b.manifest.id, p.id)),
+                false => Err(crate::lang::fmt(
+                    "it is {}, not {}",
+                    &[&b.manifest.id, &p.id],
+                )),
             }),
             false => Ok(trust),
         }
@@ -740,15 +765,15 @@ pub fn turn_off_revoked(index: &Index, home: &Path) -> Vec<String> {
         };
         if let (Kind::Mod, Some(id)) = (e.kind, mod_id(&e)) {
             if java::is_enabled(home, id) && java::set_enabled(home, id, false).is_ok() {
-                out.push(format!(
+                out.push(crate::lang::fmt(
                     "{} was taken down and is off: {}",
-                    e.title, r.reason
+                    &[&e.title, &r.reason],
                 ));
             }
         } else if matches!(e.kind, Kind::ResourcePack | Kind::Shader) {
-            out.push(format!(
+            out.push(crate::lang::fmt(
                 "{} was taken down: {} Remove it.",
-                e.title, r.reason
+                &[&e.title, &r.reason],
             ));
         }
     }

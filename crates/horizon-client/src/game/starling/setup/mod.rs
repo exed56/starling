@@ -218,7 +218,10 @@ fn step(setup: &Setup, failure: &str) -> Step {
         return Step::Done;
     }
     if setup.prepared && preparer::stage() == Stage::Idle {
-        return Step::Failed(format!("The prepared game files did not load: {failure}"));
+        return Step::Failed(horizon_client::lang::fmt(
+            "The prepared game files did not load: {}",
+            &[&failure],
+        ));
     }
     match preparer::stage() {
         Stage::Java(done, total, started) => return Step::Java(done, total, Some(started)),
@@ -350,15 +353,18 @@ fn transfer_details(
     elapsed: std::time::Duration,
     stalled: bool,
 ) -> String {
-    let mut details = format!("{} elapsed", duration(elapsed.as_secs()));
+    let mut details =
+        horizon_client::lang::fmt("{} elapsed", &[&duration(elapsed.as_secs())]);
     if stalled {
-        details.push_str(" · Waiting for the next file to finish");
+        details.push_str(horizon_client::lang::ui(
+            " · Waiting for the next file to finish",
+        ));
     } else if received > 0 && elapsed.as_secs() >= 3 {
         let rate = received as f64 / elapsed.as_secs_f64();
         let remaining = duration((remaining as f64 / rate).ceil() as u64);
-        details = format!(
-            "{:.2} MB/s avg · {details} · ~{remaining} left",
-            rate / 1_000_000.0
+        details = horizon_client::lang::fmt(
+            "{} MB/s avg · {} · ~{} left",
+            &[&format!("{:.2}", rate / 1_000_000.0), &details, &remaining],
         );
     }
     details
@@ -401,7 +407,7 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
         Step::AccountForm => ("Set up Starling", String::new(), None),
         Step::Code { link, .. } => (
             "Sign in with Microsoft",
-            format!("On {link}, enter this code:"),
+            horizon_client::lang::fmt("On {}, enter this code:", &[link]),
             Some(tr("waiting_browser")),
         ),
         Step::CheckingFiles => (
@@ -425,17 +431,20 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
                     started.elapsed(),
                     stalled,
                 );
-                format!(
-                    "{} of {} MB · {} of {} files\n{details}",
-                    mb(progress.bytes),
-                    mb(progress.bytes_total),
-                    progress.files,
-                    progress.files_total
+                horizon_client::lang::fmt(
+                    "{} of {} MB · {} of {} files\n{}",
+                    &[
+                        &mb(progress.bytes),
+                        &mb(progress.bytes_total),
+                        &progress.files,
+                        &progress.files_total,
+                        &details,
+                    ],
                 )
             } else {
-                format!(
+                horizon_client::lang::fmt(
                     "Checking existing files · {} of {}",
-                    progress.files, progress.files_total
+                    &[&progress.files, &progress.files_total],
                 )
             }),
         ),
@@ -443,11 +452,18 @@ fn texts(step: &Step) -> (&'static str, String, Option<String>) {
             "Downloading Java",
             "Java is needed to prepare the game files on this device.".into(),
             started.map(|started| {
-                format!(
+                horizon_client::lang::fmt(
                     "{} of {} MB\n{}",
-                    mb(*done),
-                    mb(*total),
-                    transfer_details(*done, total.saturating_sub(*done), started.elapsed(), false)
+                    &[
+                        &mb(*done),
+                        &mb(*total),
+                        &transfer_details(
+                            *done,
+                            total.saturating_sub(*done),
+                            started.elapsed(),
+                            false,
+                        ),
+                    ],
                 )
             }),
         ),
@@ -678,6 +694,11 @@ impl Loading {
         };
         let step = step(&self.setup, failure);
         let (title, body, note) = texts(&step);
+        // Wrapped text is drawn line by line, so the sentence is translated whole before it is cut.
+        let title = horizon_client::lang::ui(title);
+        let body = horizon_client::lang::ui_text(&body).into_owned();
+        let note = note.map(|n| horizon_client::lang::ui_text(&n).into_owned());
+        let failure = &*horizon_client::lang::ui_text(failure);
         let mut ui = Ui::new(atlas, batch, (-1.0, -1.0));
         let (w, h) = (ui.w, ui.h);
         if let Some(form) = &self.setup.form {

@@ -108,6 +108,12 @@ public class StarlingActivity extends NativeActivity {
         } catch (ErrnoException e) {
             // std's default then.
         }
+        try {
+            // The phone's language, for the launcher's own (Config.language empty follows it).
+            Os.setenv("STARLING_LOCALE", java.util.Locale.getDefault().toLanguageTag(), true);
+        } catch (ErrnoException e) {
+            // The launcher then speaks English.
+        }
         String stamp = NativeMods.stamp(this);
         if (stamp != null) {
             try {

@@ -616,11 +616,12 @@ impl ApplicationHandler for Launcher {
                     // The share sheet, as the game's Diagnostics opens it: the report is in the
                     // app's own files, which the player can't reach otherwise.
                     let _ = crate::android::share_diagnostic(&name);
-                    format!(
-                        "Saved {name} in Reports. Review the ZIP before sharing; nothing was uploaded."
+                    crate::lang::fmt(
+                        "Saved {} in Reports. Review the ZIP before sharing; nothing was uploaded.",
+                        &[&name],
                     )
                 }
-                Err(error) => format!("Diagnostic export failed: {error}"),
+                Err(error) => crate::lang::fmt("Diagnostic export failed: {}", &[&error]),
             };
         }
         crate::ha_launcher::platform::poll_gamepad_connections();
@@ -677,7 +678,7 @@ impl ApplicationHandler for Launcher {
             }
         }
         for result in crate::ha_launcher::gallery::poll() {
-            self.catalog.status = result.unwrap_or_else(|e| format!("File export failed: {e}"));
+            self.catalog.status = result.unwrap_or_else(|e| crate::lang::fmt("File export failed: {}", &[&e]));
         }
         if self.login.poll() {
             self.refresh_wardrobe_account();

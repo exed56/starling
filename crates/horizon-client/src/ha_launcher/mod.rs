@@ -315,7 +315,7 @@ pub fn acknowledge_play(private: &Path) {
 pub fn play(installed: bool) -> Result<(), String> {
     let marker = horizon_client::logging::private_home().join(PLAY);
     std::fs::write(&marker, b"")
-        .map_err(|error| format!("Could not save the launch request. {error}"))?;
+        .map_err(|error| crate::lang::fmt("Could not save the launch request. {}", &[&error]))?;
     let message = if installed {
         horizon_client::lang::get_or("starling.restart.play", "Starting Starling…")
     } else {
@@ -323,7 +323,7 @@ pub fn play(installed: bool) -> Result<(), String> {
     };
     if !crate::android::call_restart(&message) {
         let _ = std::fs::remove_file(marker);
-        return Err("Android could not start Starling. Try again.".into());
+        return Err(crate::lang::ui("Android could not start Starling. Try again.").into());
     }
     Ok(())
 }

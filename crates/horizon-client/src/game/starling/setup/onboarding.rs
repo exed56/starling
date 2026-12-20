@@ -137,8 +137,9 @@ impl Loading {
         config.open_directly = directly;
         config.onboarding = OnboardingState::Complete;
         if let Err(error) = config.save(&home) {
-            onboarding.error = Some(format!(
-                "Could not save your choice. Tap again to retry. {error}"
+            onboarding.error = Some(horizon_client::lang::fmt(
+                "Could not save your choice. Tap again to retry. {}",
+                &[&error],
             ));
             return;
         }

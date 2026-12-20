@@ -648,8 +648,16 @@ impl Wardrobe {
         ui.border(x, tabs_y, w, 38.0, 12.0, theme.border);
         let tw = (w - 8.0) * 0.5;
         for (i, (lbl, is_cape, active)) in [
-            (format!("Skins ({skin_count})"), false, !self.capes),
-            (format!("Capes ({cape_count})"), true, self.capes),
+            (
+                crate::lang::fmt("Skins ({})", &[&skin_count]),
+                false,
+                !self.capes,
+            ),
+            (
+                crate::lang::fmt("Capes ({})", &[&cape_count]),
+                true,
+                self.capes,
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -872,20 +880,20 @@ impl Wardrobe {
                 .entries
                 .iter()
                 .find(|e| e.id == id && e.kind == self.kind())
-                .map(|e| format!("Active Local: {}", e.title))
+                .map(|e| crate::lang::fmt("Active Local: {}", &[&e.title]))
                 .unwrap_or_else(|| "Active Local Override".into())
         } else if self.capes {
             if selection.hide_cape {
                 "Cape Hidden Locally".into()
             } else if let Some(c) = self.cache.snapshot.capes.iter().find(|c| c.active) {
-                format!("Active Cloud Cape: {}", c.title)
+                crate::lang::fmt("Active Cloud Cape: {}", &[&c.title])
             } else if self.provider.is_some() {
                 "Account Cloud Cape".into()
             } else {
                 "No Cape Equipped".into()
             }
         } else if self.provider.is_some() {
-            format!("Cloud Profile ({})", self.name)
+            crate::lang::fmt("Cloud Profile ({})", &[&self.name])
         } else {
             "Default Appearance (Steve / Classic)".into()
         };

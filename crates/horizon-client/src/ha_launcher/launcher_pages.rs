@@ -300,6 +300,7 @@ pub(super) enum Action {
     RenderScale,
     ChooseRenderScale(crate::ha_launcher::display::RenderScale),
     UiScale,
+    CycleLanguage,
     ChooseUiScale(u32),
     GameDisplay(DisplayOption),
     InputHost,
@@ -863,10 +864,9 @@ fn draw_my3_progress_view(
     );
 
     // Step indicator pill badge next to subtitle
-    let step_badge = format!(
+    let step_badge = crate::lang::fmt(
         "Step {} of {}",
-        (step_index + 1).min(steps.len()),
-        steps.len().max(1)
+        &[&(step_index + 1).min(steps.len()), &steps.len().max(1)],
     );
     let badge_w = (ui.measure(Face::SemiBold, 12.0, &step_badge) + 18.0).max(76.0);
     ui.rounded(
@@ -933,7 +933,7 @@ fn draw_my3_progress_view(
     let metrics_line = format!("{speed_label}  •  {eta_label}");
     let metrics_w = ui.measure(Face::Medium, 13.0, &metrics_line);
     let stage_line = if paused {
-        format!("Paused • {stage_text}")
+        crate::lang::fmt("Paused • {}", &[&stage_text])
     } else {
         stage_text.to_owned()
     };
@@ -1323,14 +1323,23 @@ impl Launcher {
             let title = if self.catalog.downloading_title.is_empty() {
                 "Downloading add-on...".to_owned()
             } else {
-                format!("Installing {}", self.catalog.downloading_title)
+                crate::lang::fmt("Installing {}", &[&self.catalog.downloading_title])
             };
-            let sub_left = format!(
+            let sub_left = crate::lang::fmt(
                 "Minecraft 26.3 • {} • Profile {}",
-                source_id.label(),
-                self.catalog.config.profile + 1
+                &[
+                    &crate::lang::ui(source_id.label()),
+                    &(self.catalog.config.profile + 1),
+                ],
             );
-            let sub_right = format!("{done_mib:.1} / {total_mib:.1} MiB ({:.0}%)", frac * 100.0);
+            let sub_right = crate::lang::fmt(
+                "{} / {} MiB ({}%)",
+                &[
+                    &format!("{done_mib:.1}"),
+                    &format!("{total_mib:.1}"),
+                    &format!("{:.0}", frac * 100.0),
+                ],
+            );
             let stage = self.catalog.progress_stage();
             let step_idx = if frac < 0.15 {
                 0
@@ -1393,13 +1402,17 @@ impl Launcher {
                     };
                 let paused = self.install_paused.load(Ordering::Relaxed);
                 self.install_transfer.observe(done_mib, paused);
-                let sub_left = format!(
+                let sub_left = crate::lang::fmt(
                     "Minecraft 26.3 • Profile {}",
-                    self.catalog.config.profile + 1
+                    &[&(self.catalog.config.profile + 1)],
                 );
-                let sub_right = format!(
-                    "{done_mib:.1} / {total_mib:.1} MiB ({:.0}%)",
-                    overall * 100.0
+                let sub_right = crate::lang::fmt(
+                    "{} / {} MiB ({}%)",
+                    &[
+                        &format!("{done_mib:.1}"),
+                        &format!("{total_mib:.1}"),
+                        &format!("{:.0}", overall * 100.0),
+                    ],
                 );
                 let stage_text = match progress.stage {
                     InstallStage::Download => "Downloading Java Edition 26.3 client.jar",
@@ -1458,10 +1471,12 @@ impl Launcher {
                     content_x + 22.0,
                     card_y + 52.0,
                     my3_muted(),
-                    &format!(
+                    &crate::lang::fmt(
                         "Minecraft 26.3 • Profile {} • {}",
-                        self.catalog.config.profile + 1,
-                        self.catalog.config.renderer.label()
+                        &[
+                            &(self.catalog.config.profile + 1),
+                            &crate::lang::ui(self.catalog.config.renderer.label()),
+                        ],
                     ),
                 );
 
@@ -1511,7 +1526,7 @@ impl Launcher {
                         &mut ui,
                         &mut self.targets,
                         [content_x + play_w + 12.0, btn_y, 134.0, 46.0],
-                        &format!("Profile {} v", self.catalog.config.profile + 1),
+                        &crate::lang::fmt("Profile {} v", &[&(self.catalog.config.profile + 1)]),
                         Action::Profile,
                         false,
                     );
@@ -1854,15 +1869,17 @@ impl Launcher {
                     &summary,
                 );
                 let meta_tag = if p.downloads > 0 {
-                    format!(
+                    crate::lang::fmt(
                         "{} • {} downloads • Tap for versions & screenshots",
-                        p.source.label(),
-                        format_downloads(p.downloads)
+                        &[
+                            &crate::lang::ui(p.source.label()),
+                            &format_downloads(p.downloads),
+                        ],
                     )
                 } else {
-                    format!(
+                    crate::lang::fmt(
                         "{} • Tap for versions, description & screenshots",
-                        p.source.label()
+                        &[&crate::lang::ui(p.source.label())],
                     )
                 };
                 let fitted_meta = ui.fit_text(Face::Medium, 11.0, &meta_tag, text_max);
@@ -2310,9 +2327,9 @@ impl Launcher {
                     .filter(|item| filter.matches(item.kind))
                     .count();
                 let lbl = if compact && filter == InstalledFilter::Packs {
-                    format!("Packs ({count})")
+                    crate::lang::fmt("Packs ({})", &[&count])
                 } else {
-                    format!("{} ({count})", filter.label())
+                    crate::lang::fmt("{} ({})", &[&crate::lang::ui(filter.label()), &count])
                 };
                 let pr = [
                     content_x + i as f32 * (pill_w + pill_gap),
@@ -2733,12 +2750,12 @@ impl Launcher {
             .as_ref()
             .map_or(0, |(v, _)| v.len());
         let paste_label = if clip_count > 0 {
-            format!("Paste ({clip_count})")
+            crate::lang::fmt("Paste ({})", &[&clip_count])
         } else {
             "Paste".into()
         };
         let del_label = if sel_count > 0 {
-            format!("Delete ({sel_count})")
+            crate::lang::fmt("Delete ({})", &[&sel_count])
         } else {
             "Delete".into()
         };
@@ -2910,7 +2927,10 @@ impl Launcher {
                 &entry.name,
             );
             let meta_line = if entry.is_dir {
-                format!("Folder  •  {} item(s)  •  Tap to open", entry.size_bytes)
+                crate::lang::fmt(
+                    "Folder  •  {} item(s)  •  Tap to open",
+                    &[&entry.size_bytes],
+                )
             } else {
                 format!(
                     "{}  •  {}  •  {}",
@@ -2995,7 +3015,7 @@ impl Launcher {
                 let title = if paths.len() == 1 {
                     "Delete selected item?".to_owned()
                 } else {
-                    format!("Delete {} selected items?", paths.len())
+                    crate::lang::fmt("Delete {} selected items?", &[&paths.len()])
                 };
                 ui.text(
                     Face::SemiBold,
@@ -3062,7 +3082,10 @@ impl Launcher {
                     mx + 20.0,
                     my + 42.0,
                     mw - 40.0,
-                    &format!("Target: /{target_rel} (Slashes and '..' are rejected)"),
+                    &crate::lang::fmt(
+                        "Target: /{} (Slashes and '..' are rejected)",
+                        &[&target_rel],
+                    ),
                     my3_muted(),
                 );
                 let field_r = ui.text_field(
@@ -3121,7 +3144,7 @@ impl Launcher {
                     mx + 20.0,
                     my + 42.0,
                     mw - 40.0,
-                    &format!("Location: {loc}"),
+                    &crate::lang::fmt("Location: {}", &[&loc]),
                     my3_muted(),
                 );
                 let field_r = ui.text_field(
@@ -3179,13 +3202,15 @@ impl Launcher {
                     Action::FmCloseModal,
                 );
 
-                let meta_summary = format!(
+                let meta_summary = crate::lang::fmt(
                     "Path: /{}  •  Kind: {}  •  Size: {} ({} bytes)  •  Modified: {}",
-                    details.rel_path,
-                    details.kind_label,
-                    crate::ha_launcher::catalog::format_file_size(details.size_bytes),
-                    details.size_bytes,
-                    details.modified_label
+                    &[
+                        &details.rel_path,
+                        &crate::lang::ui_text(&details.kind_label),
+                        &crate::ha_launcher::catalog::format_file_size(details.size_bytes),
+                        &details.size_bytes,
+                        &details.modified_label,
+                    ],
                 );
                 ui.hint_line(mx + 20.0, my + 40.0, mw - 40.0, &meta_summary, my3_accent());
                 ui.rounded(mx + 18.0, my + 62.0, mw - 36.0, 1.0, 0.0, my3_border());
@@ -3272,14 +3297,17 @@ impl Launcher {
                 if self.catalog.bundled_enabled.contains(bundled) {
                     "Installed (Tap to Disable)".to_owned()
                 } else {
-                    format!("Enable Built-in ({version})")
+                    crate::lang::fmt("Enable Built-in ({})", &[&version])
                 }
             } else if crate::ha_launcher::catalog::native_unsupported(&modal.project) {
                 "Native .hnmod temporarily unsupported on Android".to_owned()
             } else if let Some(state) = self.catalog.download_label(&modal.project) {
                 state
             } else {
-                format!("Download {} ({version})", modal.project.kind.label())
+                crate::lang::fmt(
+                    "Download {} ({})",
+                    &[&crate::lang::ui(modal.project.kind.label()), &version],
+                )
             }
         }) else {
             return;
@@ -3357,9 +3385,15 @@ impl Launcher {
             &fitted_title,
         );
 
-        let mut meta_parts = vec![format!("by {}", modal.author)];
+        let mut meta_parts = vec![crate::lang::fmt(
+            "by {}",
+            &[&crate::lang::ui_text(&modal.author)],
+        )];
         if modal.downloads > 0 {
-            meta_parts.push(format!("{} downloads", format_downloads(modal.downloads)));
+            meta_parts.push(crate::lang::fmt(
+                "{} downloads",
+                &[&format_downloads(modal.downloads)],
+            ));
         }
         if !modal.license.is_empty() {
             meta_parts.push(modal.license.clone());
@@ -3518,16 +3552,18 @@ impl Launcher {
                         my3_card_border()
                     },
                 );
-                let ver_title = format!(
+                let ver_title = crate::lang::fmt(
                     "{}v{}  •  MC {}  ({})",
-                    if selected { "● " } else { "○ " },
-                    ver.number,
-                    ver.game_versions.first().map_or("26.3", String::as_str),
-                    if ver.loaders.is_empty() {
-                        modal.project.source.label().to_owned()
-                    } else {
-                        ver.loaders.join(", ")
-                    }
+                    &[
+                        &if selected { "● " } else { "○ " },
+                        &ver.number,
+                        &ver.game_versions.first().map_or("26.3", String::as_str),
+                        &if ver.loaders.is_empty() {
+                            crate::lang::ui(modal.project.source.label()).to_owned()
+                        } else {
+                            ver.loaders.join(", ")
+                        },
+                    ],
                 );
                 let fitted_v = ui.fit_text(Face::Medium, 13.0, &ver_title, inner_w - 24.0);
                 ui.text(
@@ -3628,40 +3664,37 @@ impl Launcher {
         let card1_y = my + 68.0;
         let card2_y = card1_y + 52.0;
 
-        let gpu_txt = format!(
+        let on_off = |on: bool| crate::lang::ui(if on { "ON" } else { "OFF" });
+        let gpu_txt = crate::lang::fmt(
             "{}  •  {}% Scale  •  {}",
-            c.renderer.label(),
-            c.game_render_scale(&self.home).percent(),
-            c.device.display_label()
+            &[
+                &crate::lang::ui(c.renderer.label()),
+                &c.game_render_scale(&self.home).percent(),
+                &crate::lang::ui_text(&c.device.display_label()),
+            ],
         );
-        let prof_txt = format!(
+        let prof_txt = crate::lang::fmt(
             "Profile {}  •  UI {}  •  {}",
-            c.profile + 1,
-            c.ui_scale_label(),
-            c.input_host.label()
+            &[
+                &(c.profile + 1),
+                &crate::lang::ui(c.ui_scale_label()),
+                &crate::lang::ui(c.input_host.label()),
+            ],
         );
-        let anim_txt = format!(
+        let anim_txt = crate::lang::fmt(
             "Launcher Anim: {}  •  Game Anim: {}",
-            if c.disable_launcher_animations {
-                "OFF"
-            } else {
-                "ON"
-            },
-            if c.disable_game_animations {
-                "OFF"
-            } else {
-                "ON"
-            }
+            &[
+                &on_off(c.disable_launcher_animations),
+                &on_off(c.disable_game_animations),
+            ],
         );
-        let perf_txt = format!(
+        let perf_txt = crate::lang::fmt(
             "SuperPerf: {}  •  FastUpload: {}  •  ADPF: {}",
-            if c.super_perf_mode { "ON" } else { "OFF" },
-            if c.fast_chunk_upload { "ON" } else { "OFF" },
-            if c.device.performance_hints {
-                "ON"
-            } else {
-                "OFF"
-            }
+            &[
+                &on_off(c.super_perf_mode),
+                &on_off(c.fast_chunk_upload),
+                &on_off(c.device.performance_hints),
+            ],
         );
 
         for (r_idx, (title, val, x_off, y_pos)) in [
@@ -3739,7 +3772,7 @@ impl Launcher {
         let fit_err = ui.fit_text(
             Face::Mono,
             10.2,
-            &format!("Last Error: {err_str}"),
+            &crate::lang::fmt("Last Error: {}", &[&err_str]),
             gw - 24.0,
         );
         ui.text(
@@ -3956,7 +3989,7 @@ impl Launcher {
             SettingsCategory::Video => {
                 let c = &self.catalog.config;
                 let extra_ime = if ime_top_dp.is_some() { 180.0 } else { 0.0 };
-                let renderer_str = format!("{} v", c.renderer.label());
+                let renderer_str = format!("{} v", crate::lang::ui(c.renderer.label()));
                 let res_pct = opts.horizon.resolution_scale;
                 let res_frac = (res_pct - 25) as f32 / 175.0;
                 let res_str = if self.catalog.editing == Some("render_scale") {
@@ -3964,18 +3997,21 @@ impl Launcher {
                 } else {
                     format!("{res_pct}%")
                 };
-                let hz_str = format!("{} v", c.device.display_label());
-                let rd_str = format!("{} chunks", opts.render_distance);
+                let hz_str = format!("{} v", crate::lang::ui_text(&c.device.display_label()));
+                let rd_str = crate::lang::fmt("{} chunks", &[&opts.render_distance]);
                 let rd_frac = ((opts.render_distance - 2) as f32 / 30.0).clamp(0.0, 1.0);
-                let sd_str = format!("{} chunks", opts.simulation_distance);
+                let sd_str = crate::lang::fmt("{} chunks", &[&opts.simulation_distance]);
                 let sd_frac = ((opts.simulation_distance - 5) as f32 / 27.0).clamp(0.0, 1.0);
                 let fov_str = format!("{:.0}°", opts.fov);
                 let fov_frac = ((opts.fov - 30.0) / 80.0).clamp(0.0, 1.0);
-                let preset_str = format!("{} ›", capitalize(&opts.graphics_preset));
+                let preset_str = crate::lang::fmt(
+                    "{} ›",
+                    &[&crate::lang::ui_text(&capitalize(&opts.graphics_preset))],
+                );
                 let fps_str = if opts.max_fps >= 260 {
                     "Unlimited ›".to_owned()
                 } else {
-                    format!("{} FPS ›", opts.max_fps)
+                    crate::lang::fmt("{} FPS ›", &[&opts.max_fps])
                 };
                 let clouds_str = match opts.clouds.as_str() {
                     "false" => "Off ›",
@@ -4138,19 +4174,19 @@ impl Launcher {
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
 
-                let theme_str = format!("{} ›", c.theme.preset.label());
-                let ui_scale_str = format!("{} v", c.ui_scale_label());
-                let profile_str = format!("Profile {} v", c.profile + 1);
-                let input_str = format!("{} v", c.input_host.label());
+                let theme_str = format!("{} ›", crate::lang::ui(c.theme.preset.label()));
+                let ui_scale_str = format!("{} v", crate::lang::ui(c.ui_scale_label()));
+                let profile_str = crate::lang::fmt("Profile {} v", &[&(c.profile + 1)]);
+                let input_str = format!("{} v", crate::lang::ui(c.input_host.label()));
                 let worker_str = if c.worker_limit == 0 {
                     "Auto (Big.LITTLE Safe) v".to_owned()
                 } else {
-                    format!("{} threads v", c.worker_limit)
+                    crate::lang::fmt("{} threads v", &[&c.worker_limit])
                 };
                 let cache_str = if c.cache_budget_mib == 0 {
                     "Default (80 MiB) v".to_owned()
                 } else {
-                    format!("{} MiB v", c.cache_budget_mib)
+                    crate::lang::fmt("{} MiB v", &[&c.cache_budget_mib])
                 };
                 let server_str = if c.server.is_empty() {
                     "Singleplayer / Tap to set".to_owned()
@@ -4172,6 +4208,15 @@ impl Launcher {
                             &theme_str,
                             Action::SettingsCat(SettingsCategory::Theme),
                             true,
+                        ),
+                    ),
+                    (
+                        "Language",
+                        "Language of the launcher: follows the phone unless you pick one",
+                        SettingControl::Button(
+                            c.language_label(),
+                            Action::CycleLanguage,
+                            false,
                         ),
                     ),
                     (
@@ -4350,9 +4395,9 @@ impl Launcher {
                     );
                     let p_title = format!(
                         "{} • {} • {}",
-                        theme_cfg.preset.label(),
-                        if resolved.is_light { "Light" } else { "Dark" },
-                        theme_cfg.background_mode.label()
+                        crate::lang::ui(theme_cfg.preset.label()),
+                        crate::lang::ui(if resolved.is_light { "Light" } else { "Dark" }),
+                        crate::lang::ui(theme_cfg.background_mode.label())
                     );
                     let fit_pt =
                         ui.fit_text(Face::SemiBold, 13.5, &p_title, (inner_w - 190.0).max(80.0));
@@ -4364,17 +4409,19 @@ impl Launcher {
                         resolved.text_primary,
                         &fit_pt,
                     );
-                    let p_sub = format!(
+                    let p_sub = crate::lang::fmt(
                         "Accent {}  •  Background {}",
-                        theme_cfg.custom_accent_hex,
-                        if resolved.is_gradient {
-                            format!(
-                                "{} → {}",
-                                theme_cfg.gradient_start_hex, theme_cfg.gradient_end_hex
-                            )
-                        } else {
-                            theme_cfg.custom_bg_hex.clone()
-                        }
+                        &[
+                            &theme_cfg.custom_accent_hex,
+                            &if resolved.is_gradient {
+                                format!(
+                                    "{} → {}",
+                                    theme_cfg.gradient_start_hex, theme_cfg.gradient_end_hex
+                                )
+                            } else {
+                                theme_cfg.custom_bg_hex.clone()
+                            },
+                        ],
                     );
                     let fit_ps =
                         ui.fit_text(Face::Regular, 11.0, &p_sub, (inner_w - 190.0).max(80.0));
@@ -4780,9 +4827,9 @@ impl Launcher {
                     self.list_targets
                         .push((three_r, Action::ToggleGradientThreeStops));
 
-                    let mid_lbl = format!(
-                        "Mid Stop Position: {:.0}%",
-                        theme_cfg.gradient_mid_pos * 100.0
+                    let mid_lbl = crate::lang::fmt(
+                        "Mid Stop Position: {}%",
+                        &[&format!("{:.0}", theme_cfg.gradient_mid_pos * 100.0)],
                     );
                     let mid_r = [content_x + half + 8.0, cy, half, 38.0];
                     button(
@@ -4811,10 +4858,9 @@ impl Launcher {
                 let sys_name = style.label();
                 let sys_presets =
                     crate::ha_launcher::client::touch::Settings::list_presets(&game_home, style);
-                let preset_label = format!(
+                let preset_label = crate::lang::fmt(
                     "{} ({} presets) v",
-                    touch_cfg.preset_name,
-                    sys_presets.len()
+                    &[&touch_cfg.preset_name, &sys_presets.len()],
                 );
                 let preset_sub = format!(
                     "{}  •  controls/{}/{}.json{}",
@@ -4822,12 +4868,13 @@ impl Launcher {
                     style.storage_subdir(),
                     touch_cfg.preset_id,
                     if touch_cfg.is_default_preset() {
-                        " (Protected Default)"
+                        crate::lang::ui(" (Protected Default)")
                     } else {
                         ""
                     }
                 );
-                let editor_title = format!("{} Control Editor", sys_name);
+                let editor_title =
+                    crate::lang::fmt("{} Control Editor", &[&crate::lang::ui(sys_name)]);
                 let editor_sub = match style {
                     crate::ha_launcher::client::touch::ControlStyle::Mcpe => {
                         "Customize MCPE controls with exact Minecraft sprites, size, opacity & alignment"
@@ -4836,8 +4883,12 @@ impl Launcher {
                         "Customize GoyControl buttons, custom keys, toggle, swipe & pass-through"
                     }
                 };
-                let preset_row_title = format!("{} Preset Selector", sys_name);
-                let copy_title = format!("Copy {} Preset ('{}')", sys_name, touch_cfg.preset_name);
+                let preset_row_title =
+                    crate::lang::fmt("{} Preset Selector", &[&crate::lang::ui(sys_name)]);
+                let copy_title = crate::lang::fmt(
+                    "Copy {} Preset ('{}')",
+                    &[&crate::lang::ui(sys_name), &touch_cfg.preset_name],
+                );
                 let copy_btn_label = if self.catalog.editing == Some("profile_name")
                     && self.catalog.config.preset_edit_mode == "copy"
                 {
@@ -4849,7 +4900,10 @@ impl Launcher {
                 } else {
                     "Copy Preset"
                 };
-                let edit_meta_title = format!("Edit {} Preset Name & Description", sys_name);
+                let edit_meta_title = crate::lang::fmt(
+                    "Edit {} Preset Name & Description",
+                    &[&crate::lang::ui(sys_name)],
+                );
                 let edit_meta_sub = if touch_cfg.is_default_preset() {
                     "Default layout is protected and cannot be renamed or overwritten; use Copy Preset"
                 } else {
@@ -5556,14 +5610,23 @@ impl Launcher {
                 }
             }
             Some(Action::UiScale) => self.open_chooser(chooser::Kind::UiScale),
+            Some(Action::CycleLanguage) => {
+                self.catalog.config.language = self.catalog.config.next_language().into();
+                self.catalog.config.apply_language();
+                self.catalog.config.save(&self.home)?;
+                self.catalog.status = crate::lang::fmt(
+                    "Language: {}.",
+                    &[&crate::lang::ui_text(self.catalog.config.language_label())],
+                );
+            }
             Some(Action::ChooseUiScale(pct)) => {
                 self.catalog.config.ui_scale_percent = pct;
                 crate::ha_launcher::client::ui_theme::set_ui_scale_percent(pct);
                 self.catalog.config.save(&self.home)?;
                 self.chooser = None;
-                self.catalog.status = format!(
+                self.catalog.status = crate::lang::fmt(
                     "Launcher UI scale set to {}.",
-                    self.catalog.config.ui_scale_label()
+                    &[&crate::lang::ui(self.catalog.config.ui_scale_label())],
                 );
             }
             // Video settings mutations
@@ -5712,10 +5775,9 @@ impl Launcher {
                     &game_home.join("horizon-touch.json"),
                 );
                 touch.switch_control_system(&game_home, style);
-                self.catalog.status = format!(
+                self.catalog.status = crate::lang::fmt(
                     "Control Mode set to {} (Active preset: '{}').",
-                    style.label(),
-                    touch.preset_name
+                    &[&crate::lang::ui(style.label()), &touch.preset_name],
                 );
             }
             Some(Action::OpenControlEditor) => {
@@ -5735,10 +5797,12 @@ impl Launcher {
                     } else {
                         let _ = tc.settings.save_to(&game_home.join("horizon-touch.json"));
                     }
-                    self.catalog.status = format!(
+                    self.catalog.status = crate::lang::fmt(
                         "Saved {} preset '{}'.",
-                        tc.settings.control_style.label(),
-                        tc.settings.preset_name
+                        &[
+                            &crate::lang::ui(tc.settings.control_style.label()),
+                            &tc.settings.preset_name,
+                        ],
                     );
                 }
             }
@@ -5755,11 +5819,13 @@ impl Launcher {
                     crate::ha_launcher::client::touch::Settings::list_presets(&game_home, style);
                 if let Some(meta) = presets.get(idx as usize) {
                     touch.select_preset(&game_home, style, &meta.id);
-                    self.catalog.status = format!(
+                    self.catalog.status = crate::lang::fmt(
                         "Selected {} preset '{}' ({}).",
-                        style.label(),
-                        meta.name,
-                        meta.description
+                        &[
+                            &crate::lang::ui(style.label()),
+                            &meta.name,
+                            &meta.description,
+                        ],
                     );
                 }
                 self.chooser = None;
@@ -5774,9 +5840,9 @@ impl Launcher {
                 self.catalog.config.custom_profile_desc = touch.preset_description.clone();
                 self.catalog.editing = Some("profile_name");
                 crate::ha_launcher::platform::show(&self.catalog.config.custom_profile_name);
-                self.catalog.status = format!(
+                self.catalog.status = crate::lang::fmt(
                     "Step 1/2: Enter new {} preset name and press Enter.",
-                    touch.control_style.label()
+                    &[&crate::lang::ui(touch.control_style.label())],
                 );
             }
             Some(Action::EditActivePresetMeta) => {
@@ -5785,9 +5851,9 @@ impl Launcher {
                     &game_home.join("horizon-touch.json"),
                 );
                 if touch.is_default_preset() {
-                    self.catalog.status = format!(
+                    self.catalog.status = crate::lang::fmt(
                         "{} Default preset is protected and cannot be renamed or overwritten. Use 'Copy Preset' to create an editable copy.",
-                        touch.control_style.label()
+                        &[&crate::lang::ui(touch.control_style.label())],
                     );
                 } else {
                     self.catalog.config.preset_edit_mode = "edit".into();
@@ -5795,9 +5861,9 @@ impl Launcher {
                     self.catalog.config.custom_profile_desc = touch.preset_description.clone();
                     self.catalog.editing = Some("profile_name");
                     crate::ha_launcher::platform::show(&self.catalog.config.custom_profile_name);
-                    self.catalog.status = format!(
+                    self.catalog.status = crate::lang::fmt(
                         "Step 1/2: Edit {} preset name and press Enter.",
-                        touch.control_style.label()
+                        &[&crate::lang::ui(touch.control_style.label())],
                     );
                 }
             }
@@ -5811,9 +5877,9 @@ impl Launcher {
                 self.catalog.config.custom_profile_desc = touch.preset_description.clone();
                 self.catalog.editing = Some("profile_name");
                 crate::ha_launcher::platform::show(&self.catalog.config.custom_profile_name);
-                self.catalog.status = format!(
+                self.catalog.status = crate::lang::fmt(
                     "Step 1/2: Enter new {} preset name and press Enter.",
-                    touch.control_style.label()
+                    &[&crate::lang::ui(touch.control_style.label())],
                 );
             }
             Some(Action::ExportControlProfile) => {
@@ -5829,11 +5895,13 @@ impl Launcher {
                             .to_string_lossy()
                             .into_owned();
                         let _ = crate::ha_launcher::platform::open_documents("reports");
-                        self.catalog.status = format!(
+                        self.catalog.status = crate::lang::fmt(
                             "Exported '{}' to Reports & controls/{}/{}.json.",
-                            file_name,
-                            touch.control_style.storage_subdir(),
-                            touch.preset_id
+                            &[
+                                &file_name,
+                                &touch.control_style.storage_subdir(),
+                                &touch.preset_id,
+                            ],
                         );
                     }
                     Err(e) => self.catalog.status = e.to_string(),
@@ -5852,10 +5920,12 @@ impl Launcher {
                 let _ = crate::ha_launcher::platform::open_documents(
                     crate::ha_launcher::document_store::ROOT,
                 );
-                self.catalog.status = format!(
+                self.catalog.status = crate::lang::fmt(
                     "Place any .json preset file in controls/{}/ and select it under {} Preset Selector.",
-                    touch.control_style.storage_subdir(),
-                    touch.control_style.label()
+                    &[
+                        &touch.control_style.storage_subdir(),
+                        &crate::lang::ui(touch.control_style.label()),
+                    ],
                 );
             }
             Some(Action::MouseSensDelta(delta)) => {
@@ -6351,8 +6421,10 @@ impl Launcher {
                     if let Err(e) = std::fs::remove_dir_all(&dir)
                         && e.kind() != std::io::ErrorKind::NotFound
                     {
-                        self.catalog.status =
-                            format!("Profile {} was not deleted: {e}", profile + 1);
+                        self.catalog.status = crate::lang::fmt(
+                            "Profile {} was not deleted: {}",
+                            &[&(profile + 1), &e],
+                        );
                     }
                     if self.catalog.config.profile == profile {
                         self.catalog.config.profile = 0;
@@ -6371,10 +6443,12 @@ impl Launcher {
             Some(Action::Logs) => {
                 self.catalog.status = crate::ha_launcher::diagnostics::summary(&self.home);
                 if let Ok(error) = std::fs::read_to_string(self.home.join("android-error.txt")) {
-                    self.catalog.status = format!(
+                    self.catalog.status = crate::lang::fmt(
                         "Last handled error: {}. {}",
-                        crate::ha_launcher::diagnostics::redact(&error),
-                        self.catalog.status
+                        &[
+                            &crate::ha_launcher::diagnostics::redact(&error),
+                            &self.catalog.status,
+                        ],
                     );
                 }
                 self.diagnostics_modal_open = true;
@@ -6394,9 +6468,9 @@ impl Launcher {
                 self.catalog.config.open_directly = !self.catalog.config.open_directly;
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = if self.catalog.config.open_directly {
-                    format!(
+                    crate::lang::fmt(
                         "Starling now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
-                        self.catalog.config.profile + 1
+                        &[&(self.catalog.config.profile + 1)],
                     )
                 } else {
                     "Starling opens in the launcher.".into()
@@ -6470,7 +6544,8 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = format!("Applied '{}' theme.", preset.label());
+                self.catalog.status =
+                    crate::lang::fmt("Applied '{}' theme.", &[&crate::lang::ui(preset.label())]);
             }
             Some(Action::SetThemeAppearance(appearance)) => {
                 self.catalog.config.theme.appearance = appearance;
@@ -6486,7 +6561,8 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = format!("Switched to {}.", appearance.label());
+                self.catalog.status =
+                    crate::lang::fmt("Switched to {}.", &[&crate::lang::ui(appearance.label())]);
             }
             Some(Action::SetThemeBackgroundMode(mode)) => {
                 self.catalog.config.theme.background_mode = mode;
@@ -6495,7 +6571,10 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = format!("Background style set to {}.", mode.label());
+                self.catalog.status = crate::lang::fmt(
+                    "Background style set to {}.",
+                    &[&crate::lang::ui(mode.label())],
+                );
             }
             Some(Action::SetGradientDirection(dir)) => {
                 self.catalog.config.theme.gradient_direction = dir;
@@ -6506,7 +6585,10 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = format!("Gradient direction set to {}.", dir.label());
+                self.catalog.status = crate::lang::fmt(
+                    "Gradient direction set to {}.",
+                    &[&crate::lang::ui(dir.label())],
+                );
             }
             Some(Action::ToggleGradientThreeStops) => {
                 self.catalog.config.theme.use_three_stops =
@@ -6903,14 +6985,17 @@ impl Launcher {
             list.serialize(),
         )?;
         self.catalog.refresh(&self.home);
-        self.catalog.status = format!(
-            "Bundled {id} {}. Applies on Play; settings are in Options > Mods.",
-            if enabled {
-                "disabled"
-            } else {
-                "installed & enabled"
-            }
-        );
+        self.catalog.status = if enabled {
+            crate::lang::fmt(
+                "Bundled {} disabled. Applies on Play; settings are in Options > Mods.",
+                &[&id],
+            )
+        } else {
+            crate::lang::fmt(
+                "Bundled {} installed & enabled. Applies on Play; settings are in Options > Mods.",
+                &[&id],
+            )
+        };
         Ok(())
     }
 
@@ -7054,12 +7139,14 @@ impl Launcher {
                     let _ = tc.settings.save_to(&game_home.join("horizon-touch.json"));
                 }
                 if closed || tc.editor.is_none() {
-                    self.catalog.status = format!(
+                    self.catalog.status = crate::lang::fmt(
                         "Saved {} preset '{}' (controls/{}/{}.json).",
-                        tc.settings.control_style.label(),
-                        tc.settings.preset_name,
-                        tc.settings.control_style.storage_subdir(),
-                        tc.settings.preset_id
+                        &[
+                            &crate::lang::ui(tc.settings.control_style.label()),
+                            &tc.settings.preset_name,
+                            &tc.settings.control_style.storage_subdir(),
+                            &tc.settings.preset_id,
+                        ],
                     );
                     self.control_editor = None;
                 }
@@ -7182,6 +7269,7 @@ fn capitalize(s: &str) -> String {
 }
 
 fn wrap_text_lines(ui: &Ui, face: Face, size: f32, text: &str, max_w: f32) -> Vec<String> {
+    let text = &*crate::lang::ui_text(text);
     let mut lines = Vec::new();
     for raw_line in text.lines() {
         let trimmed = raw_line.trim();

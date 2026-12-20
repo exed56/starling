@@ -100,8 +100,9 @@ fn decode(bytes: &[u8]) -> Result<image::RgbaImage, String> {
 pub fn read_skin(bytes: &[u8]) -> Result<image::RgbaImage, String> {
     match dimensions(bytes)? {
         (64, 64) | (64, 32) => decode(bytes),
-        (w, h) => Err(format!(
-            "A skin is 64×64 (or the older 64×32) pixels; this one is {w}×{h}."
+        (w, h) => Err(crate::lang::fmt(
+            "A skin is 64×64 (or the older 64×32) pixels; this one is {}×{}.",
+            &[&w, &h],
         )),
     }
 }
@@ -110,8 +111,9 @@ pub fn read_skin(bytes: &[u8]) -> Result<image::RgbaImage, String> {
 pub fn read_cape(bytes: &[u8]) -> Result<image::RgbaImage, String> {
     match dimensions(bytes)? {
         (64, 32) | (22, 17) => decode(bytes),
-        (w, h) => Err(format!(
-            "A cape is 64×32 (or the older 22×17) pixels; this one is {w}×{h}."
+        (w, h) => Err(crate::lang::fmt(
+            "A cape is 64×32 (or the older 22×17) pixels; this one is {}×{}.",
+            &[&w, &h],
         )),
     }
 }

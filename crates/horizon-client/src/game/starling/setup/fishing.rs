@@ -266,7 +266,13 @@ impl Fishing {
                     .map_or(CATCHES[0].0, |c| c.0);
                 self.caught += 1;
                 self.sounds.push(Sound::Catch);
-                self.say(format!("You caught {catch}!"), now);
+                self.say(
+                    horizon_client::lang::fmt(
+                        "You caught {}!",
+                        &[&horizon_client::lang::ui(catch)],
+                    ),
+                    now,
+                );
             }
             Phase::Coming { .. } => self.say("Too soon: it swam off.".into(), now),
             Phase::Idle => return,
@@ -469,7 +475,7 @@ impl Fishing {
         if self.caught > 0 {
             // Under the Diagnostics button the setup keeps in the top right corner (16 down, 36
             // tall), its right edge on the button's.
-            let count = format!("Caught: {}", self.caught);
+            let count = horizon_client::lang::fmt("Caught: {}", &[&self.caught]);
             let cw = ui.measure(Face::Semibold, 15.0, &count);
             pill(
                 ui,

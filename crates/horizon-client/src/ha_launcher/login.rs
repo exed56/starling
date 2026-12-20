@@ -93,12 +93,15 @@ impl Login {
 
     pub fn status(&self, offline_name: &str) -> String {
         match (&self.profile, self.signed_in) {
-            (Some(name), true) => {
-                format!("Already signed in as {name} · {}", self.provider_name())
-            }
-            (Some(name), false) => format!("Sign-in required for {name}"),
+            (Some(name), true) => crate::lang::fmt(
+                "Already signed in as {} · {}",
+                &[name, &self.provider_name()],
+            ),
+            (Some(name), false) => crate::lang::fmt("Sign-in required for {}", &[name]),
             _ if self.pending() => "Signing in...".into(),
-            _ if !offline_name.trim().is_empty() => format!("Offline: {offline_name}"),
+            _ if !offline_name.trim().is_empty() => {
+                crate::lang::fmt("Offline: {}", &[&offline_name])
+            }
             _ => "Offline / Sign in".into(),
         }
     }
@@ -158,7 +161,7 @@ impl Login {
             self.state = Some(task.state());
             if let Some(SignInState::Done(result)) = &self.state {
                 self.message = match result {
-                    Ok(a) => format!("Signed in as {}", a.name),
+                    Ok(a) => crate::lang::fmt("Signed in as {}", &[&a.name]),
                     Err(e) => e.clone(),
                 };
                 self.task = None;
@@ -296,7 +299,7 @@ impl Login {
         let fitted = ui.fit_text(Face::SemiBold, 14.0, name, (w - avatar - 56.0).max(60.0));
         ui.text(Face::SemiBold, 14.0, tx, y + 7.0, login_text(), &fitted);
         let detail = if current {
-            format!("{detail} · Current")
+            crate::lang::fmt("{} · Current", &[&crate::lang::ui_text(detail)])
         } else {
             detail.to_owned()
         };
@@ -371,9 +374,9 @@ impl Login {
         } else if self.choosing {
             let line = if let Some(name) = &self.profile {
                 if self.signed_in {
-                    format!("Signed in as {name} with {}", self.provider_name())
+                    crate::lang::fmt("Signed in as {} with {}", &[name, &self.provider_name()])
                 } else {
-                    format!("Sign in required for {name}")
+                    crate::lang::fmt("Sign in required for {}", &[name])
                 }
             } else {
                 "Choose an account or play offline".into()
@@ -392,9 +395,9 @@ impl Login {
         } else {
             let line = if let Some(name) = &self.profile {
                 if self.signed_in {
-                    format!("Already signed in as {name}")
+                    crate::lang::fmt("Already signed in as {}", &[name])
                 } else {
-                    format!("Sign in to use {name}")
+                    crate::lang::fmt("Sign in to use {}", &[name])
                 }
             } else {
                 "Xbox and Minecraft profile".into()
@@ -718,7 +721,7 @@ impl Login {
                 focused,
             );
             targets.push(([x + 20.0, content_y, w - 40.0, 58.0], Action::Field("name")));
-            let count = format!("{}/16 characters", offline_name.chars().count());
+            let count = crate::lang::fmt("{}/16 characters", &[&offline_name.chars().count()]);
             ui.text(
                 Face::Regular,
                 11.5,
@@ -934,6 +937,7 @@ impl Drop for Login {
 }
 
 fn paragraph(ui: &mut Ui, x: f32, y: f32, w: f32, text: &str, tone: u32, max_lines: usize) -> f32 {
+    let text = &*crate::lang::ui_text(text);
     let limit = (w / 6.8).max(16.0) as usize;
     let mut line = String::new();
     let mut row = 0usize;

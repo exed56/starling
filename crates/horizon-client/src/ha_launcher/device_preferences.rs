@@ -41,7 +41,7 @@ impl Settings {
         if self.display_hz == 0 {
             "System default".into()
         } else {
-            format!("{} Hz (request)", self.display_hz)
+            crate::lang::fmt("{} Hz (request)", &[&self.display_hz])
         }
     }
 }

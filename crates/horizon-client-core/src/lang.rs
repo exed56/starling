@@ -779,6 +779,101 @@ pub fn tr(key: &str, args: &[&dyn std::fmt::Display]) -> String {
     crate::text::Text::tr(key, args).plain()
 }
 
+/// What `ui` looked up in the current language: the answers, and the language count they are for.
+static UI_ANSWERS: std::sync::Mutex<Option<(u64, HashMap<&'static str, &'static str>)>> =
+    std::sync::Mutex::new(None);
+/// The translations `ui` has handed out, each kept once for the life of the process so that a
+/// `&'static str` can name it: a few hundred short strings, however often the language changes.
+static UI_KEPT: std::sync::Mutex<Option<HashMap<String, &'static str>>> =
+    std::sync::Mutex::new(None);
+
+/// An interface sentence of the launcher in the current language: the English sentence itself is
+/// the key (`"Rename"`), and a language without it, or none set yet, leaves the English. The
+/// answer is as `&'static str` as the literal it replaces, so `tr("Rename")` goes wherever
+/// `"Rename"` went (tuples of labels, `if` branches, `.into()`), and costs one map lookup.
+pub fn ui(text: &'static str) -> &'static str {
+    let generation = generation();
+    let mut answers = UI_ANSWERS.lock().unwrap_or_else(|e| e.into_inner());
+    let (seen, map) = answers.get_or_insert_with(|| (generation, HashMap::new()));
+    if *seen != generation {
+        *seen = generation;
+        map.clear();
+    }
+    if let Some(found) = map.get(text) {
+        return found;
+    }
+    let found = match current().and_then(|l| l.get(text).map(str::to_owned)) {
+        Some(translated) if translated != text => {
+            let mut kept = UI_KEPT.lock().unwrap_or_else(|e| e.into_inner());
+            let kept = kept.get_or_insert_with(HashMap::new);
+            match kept.get(&translated) {
+                Some(known) => *known,
+                None => {
+                    let leaked: &'static str = Box::leak(translated.clone().into_boxed_str());
+                    kept.insert(translated, leaked);
+                    leaked
+                }
+            }
+        }
+        _ => text,
+    };
+    map.insert(text, found);
+    found
+}
+
+/// A string about to be drawn by the launcher, in the current language when it has the exact
+/// sentence as a key and as it is otherwise: the English text of a label reaches the screen
+/// through this, and a name the player typed passes unchanged unless it is itself a sentence of
+/// the interface. English (the default) answers without a lookup.
+pub fn ui_text(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.len() < 2 {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    match current() {
+        Some(language) if language.code != DEFAULT => match language.get(text) {
+            Some(translated) if translated != text => {
+                std::borrow::Cow::Owned(translated.to_owned())
+            }
+            _ => std::borrow::Cow::Borrowed(text),
+        },
+        _ => std::borrow::Cow::Borrowed(text),
+    }
+}
+
+/// `ui` for a sentence with holes: each `{}` takes the next of `args`, and `{1}`, `{2}`... take
+/// that argument whatever the place, which a language that orders the words otherwise needs.
+/// Numbers are formatted by the caller (`&format!("{:.1}", x)`): the holes take no formatting.
+pub fn fmt(template: &'static str, args: &[&dyn std::fmt::Display]) -> String {
+    use std::fmt::Write;
+    let template = ui(template);
+    let mut out = String::with_capacity(template.len() + 16);
+    let mut next = 0;
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let Some(close) = rest[open..].find('}') else {
+            rest = &rest[open..];
+            break;
+        };
+        let name = &rest[open + 1..open + close];
+        let index = if name.is_empty() {
+            next += 1;
+            Some(next - 1)
+        } else {
+            name.parse::<usize>().ok().and_then(|n| n.checked_sub(1))
+        };
+        match index.and_then(|i| args.get(i)) {
+            Some(arg) => {
+                let _ = write!(out, "{arg}");
+            }
+            None => out.push_str(&rest[open..=open + close]),
+        }
+        rest = &rest[open + close + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -787,6 +882,20 @@ mod tests {
         fn read(&self, path: &str) -> Option<Vec<u8>> {
             self.0.get(path).cloned()
         }
+    }
+    #[test]
+    fn launcher_sentences_follow_the_language_and_fill_their_holes() {
+        let empty = Mem(HashMap::new());
+        let (_, _) = scoped(Language::load(&[&empty], "ru_ru"), || {
+            assert_eq!(ui("Rename"), "Переим.");
+            assert_eq!(ui("A sentence nobody translated"), "A sentence nobody translated");
+            assert_eq!(fmt("Step {} of {}", &[&1, &4]), "Шаг 1 из 4");
+            assert_eq!(fmt("Nothing {} to fill", &[]), "Nothing {} to fill");
+        });
+        let (_, _) = scoped(Language::load(&[&empty], "en_us"), || {
+            assert_eq!(ui("Rename"), "Rename");
+            assert_eq!(fmt("{2}-{1}-{}", &[&"a", &"b"]), "b-a-a");
+        });
     }
     #[test]
     fn bundled_horizon_strings_follow_the_language() {

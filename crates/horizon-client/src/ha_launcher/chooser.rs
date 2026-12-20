@@ -34,9 +34,9 @@ impl Launcher {
         self.catalog.editing = None;
         let device = if matches!(kind, Kind::Renderer) {
             self.renderer.as_ref().map(|r| {
-                format!(
+                crate::lang::fmt(
                     "GPU: {} / {} {}",
-                    r.info.name, r.info.driver, r.info.driver_info
+                    &[&r.info.name, &r.info.driver, &r.info.driver_info],
                 )
             })
         } else {
@@ -70,7 +70,7 @@ impl Launcher {
                             if mib == 0 {
                                 "Engine default (80 MiB)".into()
                             } else {
-                                format!("{mib} MiB")
+                                crate::lang::fmt("{} MiB", &[&mib])
                             },
                             String::new(),
                             Action::ChooseCacheBudget(mib),
@@ -88,7 +88,7 @@ impl Launcher {
                             if limit == 0 {
                                 "No additional limit".into()
                             } else {
-                                format!("{limit} worker(s)")
+                                crate::lang::fmt("{} worker(s)", &[&limit])
                             },
                             String::new(),
                             Action::ChooseWorkerLimit(limit),
@@ -107,7 +107,7 @@ impl Launcher {
                             if hz == 0 {
                                 "System default".into()
                             } else {
-                                format!("{hz} Hz")
+                                crate::lang::fmt("{} Hz", &[&hz])
                             },
                             String::new(),
                             Action::ChooseDisplayHz(hz),
@@ -216,7 +216,7 @@ impl Launcher {
                     .map(|id| {
                         (
                             // As the Play page counts them: Profile 1 is the game folder (0).
-                            format!("Profile {}", id + 1),
+                            crate::lang::fmt("Profile {}", &[&(id + 1)]),
                             if id == 0 {
                                 "Default profile".into()
                             } else {
@@ -230,7 +230,7 @@ impl Launcher {
                 if let Some(id) = next {
                     choices.push((
                         "Create profile".into(),
-                        format!("Create Profile {}", id + 1),
+                        crate::lang::fmt("Create Profile {}", &[&(id + 1)]),
                         Action::ChooseProfile(id),
                         false,
                     ));
@@ -282,10 +282,11 @@ impl Launcher {
                     .enumerate()
                     .map(|(idx, meta)| {
                         let active = touch.preset_id.eq_ignore_ascii_case(&meta.id);
-                        let mut title = meta.name.clone();
-                        if meta.is_default {
-                            title.push_str("  [Protected Default]");
-                        }
+                        let title = if meta.is_default {
+                            crate::lang::fmt("{}  [Protected Default]", &[&meta.name])
+                        } else {
+                            meta.name.clone()
+                        };
                         let sub = format!(
                             "{}  •  controls/{}/{}.json",
                             meta.description,
@@ -349,11 +350,11 @@ impl Chooser {
         Self {
             title: "Delete profile?",
             help: "Deletes its worlds, mods, packs and settings. This cannot be undone.",
-            device: Some(format!("Profile {}", id + 1)),
+            device: Some(crate::lang::fmt("Profile {}", &[&(id + 1)])),
             choices: vec![
                 (
                     "Delete".into(),
-                    format!("Delete Profile {} for good", id + 1),
+                    crate::lang::fmt("Delete Profile {} for good", &[&(id + 1)]),
                     Action::ConfirmDeleteProfile(id),
                     false,
                 ),

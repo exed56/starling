@@ -139,7 +139,11 @@ pub fn fetch(account: &Account, secrets: &Secrets, root: &Path) -> Result<Cache,
             let texture = |key: &str| {
                 value[key]["url"].as_str().map(|url| Texture {
                     id: format!("ely-{key}"),
-                    title: format!("Current Ely.by {}", key.to_lowercase()),
+                    title: if key == "SKIN" {
+                        "Current Ely.by skin".into()
+                    } else {
+                        "Current Ely.by cape".into()
+                    },
                     url: url.into(),
                     active: true,
                     slim: value[key]["metadata"]["model"] == "slim",

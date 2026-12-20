@@ -110,7 +110,7 @@ impl SignIn {
             }),
             State::SignedIn(account) => SignInState::Done(Ok(account)),
             State::OfflineProfile(name) => {
-                SignInState::Done(Err(format!("Playing offline as {name}")))
+                SignInState::Done(Err(crate::lang::fmt("Playing offline as {}", &[&name])))
             }
             State::Failed(reason) => SignInState::Done(Err(crate::lang::get(&reason))),
             State::Offline => SignInState::Done(Err("Signed out".into())),

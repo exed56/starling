@@ -1,0 +1,22 @@
+<resources>
+    <string name="diagnostics_title">Диагностика</string>
+    <string name="diagnostics_intro">Просмотр журналов и экспорт отчёта, даже если игра не запускается.</string>
+    <string name="diagnostics_recovery_intro">В прошлый раз Starling не успел запуститься. Попробуйте ещё раз или экспортируйте отчёт, чтобы отправить нам.</string>
+    <string name="diagnostics_view_log">Открыть последний журнал</string>
+    <string name="diagnostics_export">Экспортировать диагностический ZIP</string>
+    <string name="diagnostics_share">Поделиться последним ZIP</string>
+    <string name="diagnostics_reset_gpu_driver">Сбросить драйвер GPU</string>
+    <string name="diagnostics_gpu_driver_reset">Свой драйвер GPU отключён: при следующем запуске будет системный.</string>
+    <string name="diagnostics_gpu_driver_system">Уже используется системный драйвер GPU.</string>
+    <string name="diagnostics_start">Попробовать запустить игру</string>
+    <string name="diagnostics_working">Готовлю отчёт…</string>
+    <string name="diagnostics_exported">Отчёт экспортирован. Проверьте его перед отправкой.</string>
+    <string name="diagnostics_failed">Не удалось выполнить операцию диагностики: %1$s</string>
+    <string name="diagnostics_no_report">Сначала экспортируйте отчёт.</string>
+    <string name="diagnostics_close">Закрыть</string>
+    <string name="diagnostics_api">Графический API для следующего запуска</string>
+    <string name="diagnostics_api_auto">Авто</string>
+    <string name="diagnostics_api_vulkan">Vulkan</string>
+    <string name="diagnostics_api_opengl">OpenGL ES</string>
+    <string name="diagnostics_api_set">Следующий запуск Starling будет с %1$s. Если снова не получится, попробуйте другой.</string>
+</resources>

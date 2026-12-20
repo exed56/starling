@@ -100,15 +100,15 @@ pub struct Step {
 /// every file runs in Horizon and has a version to install.
 pub fn plan(source: &dyn Source, project: &Project, everything: bool) -> Result<Vec<Step>, String> {
     if project.kind == Kind::Modpack {
-        return Err(format!(
+        return Err(crate::lang::fmt(
             "{} is a modpack: it is imported, not installed.",
-            project.title
+            &[&project.title],
         ));
     }
     if project.kind.folder().is_none() {
-        return Err(format!(
+        return Err(crate::lang::fmt(
             "{} is ported, not installed as a file.",
-            project.title
+            &[&project.title],
         ));
     }
     let mut steps = Vec::new();
@@ -128,28 +128,39 @@ fn add(
         return Ok(());
     }
     if depth > MAX_DEPTH {
-        return Err(format!("{}'s dependencies go too deep.", project.title));
+        return Err(crate::lang::fmt(
+            "{}'s dependencies go too deep.",
+            &[&project.title],
+        ));
     }
     if let Support::No(why) = project.support() {
-        return Err(format!("{} doesn't run in Horizon: {why}", project.title));
+        return Err(crate::lang::fmt(
+            "{} doesn't run in Horizon: {}",
+            &[&project.title, &why],
+        ));
     }
     let versions = source.versions(&project)?;
     let Some(version) = pick(project.kind, &versions, everything).cloned() else {
         return Err(match versions.iter().find_map(|v| v.blocked.clone()) {
-            Some(why) => format!("{} can't be installed from here: {why}", project.title),
-            None => format!("{} has no version Horizon runs.", project.title),
+            Some(why) => crate::lang::fmt(
+                "{} can't be installed from here: {}",
+                &[&project.title, &why],
+            ),
+            None => crate::lang::fmt("{} has no version Horizon runs.", &[&project.title]),
         });
     };
     for id in &version.required {
         let needed = source.project(id).map_err(|_| {
-            format!(
-                "{} needs {id} on {}, which isn't a pack Horizon loads (a Java mod?).",
-                project.title,
-                source.id().label()
+            crate::lang::fmt(
+                "{} needs {} on {}, which isn't a pack Horizon loads (a Java mod?).",
+                &[&project.title, &id, &source.id().label()],
             )
         })?;
         if needed.kind.folder().is_none() {
-            return Err(format!("{} needs {}.", project.title, needed.title));
+            return Err(crate::lang::fmt(
+                "{} needs {}.",
+                &[&project.title, &needed.title],
+            ));
         }
         add(source, needed, everything, true, depth + 1, steps)?;
     }
@@ -210,19 +221,20 @@ pub(super) fn put(
             .expect("pick keeps versions with a file");
         let folder_name = folder(p.kind);
         let name = safe_name(&file.name)
-            .ok_or_else(|| format!("{:?} isn't a plain file name.", file.name))?;
+            .ok_or_else(|| crate::lang::fmt("{} isn't a plain file name.", &[&format!("{:?}", file.name)]))?;
         let relative = format!("{folder_name}/{name}");
         let owner = installed.entries.iter().find(|e| e.file == relative);
         let ours = owner.is_some_and(|e| e.source == p.source && e.project == p.id);
         if home.join(&relative).exists() && !ours {
             return Err(match owner {
-                Some(e) => format!(
-                    "{relative} belongs to {}, installed from the browser.",
-                    e.title
+                Some(e) => crate::lang::fmt(
+                    "{} belongs to {}, installed from the browser.",
+                    &[&relative, &e.title],
                 ),
-                None => format!(
-                    "{relative} is already there and wasn't installed by the browser: move it \
-                     away first, or keep it."
+                None => crate::lang::fmt(
+                    "{} is already there and wasn't installed by the browser: move it \
+                     away first, or keep it.",
+                    &[&relative],
                 ),
             });
         }
@@ -266,7 +278,7 @@ pub fn remove(home: &Path, name: &str) -> Result<Entry, String> {
     let entry = installed
         .lookup(name)
         .cloned()
-        .ok_or_else(|| format!("{name} wasn't installed by the browser."))?;
+        .ok_or_else(|| crate::lang::fmt("{} wasn't installed by the browser.", &[&name]))?;
     if entry.kind == Kind::Mod && entry.source != SourceId::Horizon {
         super::java::remove(home, &entry)?;
     } else {
@@ -307,11 +319,14 @@ pub fn fetch_modpack(
     progress: &dyn Fn(f32),
 ) -> Result<PathBuf, String> {
     if project.kind != Kind::Modpack {
-        return Err(format!("{} isn't a modpack.", project.title));
+        return Err(crate::lang::fmt(
+            "{} isn't a modpack.",
+            &[&project.title],
+        ));
     }
     let versions = source.versions(project)?;
     let version = pick(Kind::Modpack, &versions, true)
-        .ok_or_else(|| format!("{} has no file to download.", project.title))?;
+        .ok_or_else(|| crate::lang::fmt("{} has no file to download.", &[&project.title]))?;
     let file = version.file().expect("pick keeps versions with a file");
     source.fetch(file, folder, progress)
 }
@@ -338,20 +353,24 @@ pub fn install_datapack(
     progress: &dyn Fn(f32),
 ) -> Result<DataPackInstall, String> {
     if project.kind != Kind::DataPack && !project.loaders.iter().any(|l| l == "datapack") {
-        return Err(format!("{} isn't a data pack.", project.title));
+        return Err(crate::lang::fmt(
+            "{} isn't a data pack.",
+            &[&project.title],
+        ));
     }
     let versions = source.versions(project)?;
     let version = pick(Kind::DataPack, &versions, everything).ok_or_else(|| {
-        format!(
-            "{} has no data pack for {}{}.",
-            project.title,
-            super::GAME,
-            if everything {
-                " or any other version"
-            } else {
-                ""
-            }
-        )
+        if everything {
+            crate::lang::fmt(
+                "{} has no data pack for {} or any other version.",
+                &[&project.title, &super::GAME],
+            )
+        } else {
+            crate::lang::fmt(
+                "{} has no data pack for {}.",
+                &[&project.title, &super::GAME],
+            )
+        }
     })?;
     let file = version.file().expect("pick keeps versions with a file");
     let folder = std::env::temp_dir().join(format!(

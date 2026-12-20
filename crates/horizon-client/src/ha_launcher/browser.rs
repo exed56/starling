@@ -296,7 +296,7 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
         return match newest_release(game_versions)
             .filter(|_| !game_versions.iter().any(|v| v == GAME))
         {
-            Some(other) => Support::No(format!("Made for Horizon on {other}.")),
+            Some(other) => Support::No(crate::lang::fmt("Made for Horizon on {}.", &[&other])),
             None => Support::Works,
         };
     }
@@ -305,9 +305,10 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
             if game_versions.iter().any(|v| v == GAME) {
                 Support::Works
             } else if let Some(newest) = newest_release(game_versions) {
-                Support::Partial(format!(
-                    "Made for {newest}: it loads with vanilla's compatibility warning, and \
-                     what changed since may look wrong."
+                Support::Partial(crate::lang::fmt(
+                    "Made for {}: it loads with vanilla's compatibility warning, and \
+                     what changed since may look wrong.",
+                    &[&newest],
                 ))
             } else {
                 Support::Partial("Lists no Minecraft version.".into())
@@ -318,21 +319,30 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
         }
         Kind::Shader => Support::No("Not one of Horizon's own shader packs.".into()),
         Kind::DataPack => {
-            let made_for = match newest_release(game_versions) {
-                _ if game_versions.iter().any(|v| v == GAME) => String::new(),
-                Some(newest) => format!("Made for {newest}: the game may refuse it. "),
-                None => "Lists no Minecraft version. ".into(),
-            };
-            Support::Partial(format!("{made_for}{DATAPACK_SUPPORT}"))
+            let support = crate::lang::ui(DATAPACK_SUPPORT);
+            Support::Partial(match newest_release(game_versions) {
+                _ if game_versions.iter().any(|v| v == GAME) => support.to_owned(),
+                Some(newest) => crate::lang::fmt(
+                    "Made for {}: the game may refuse it. {}",
+                    &[&newest, &support],
+                ),
+                None => crate::lang::fmt("Lists no Minecraft version. {}", &[&support]),
+            })
         }
         Kind::Mod => {
             if !loaders.iter().any(|l| java::LOADERS.contains(&l.as_str())) {
                 Support::No("Not a Fabric, NeoForge or Forge mod.".into())
             } else if !game_versions.iter().any(|v| portable_version(v)) {
-                let newest = newest_release(game_versions).unwrap_or("an unknown version");
-                Support::No(format!(
-                    "Made for {newest}: Horizon ports mods made for 1.21 and later."
-                ))
+                Support::No(match newest_release(game_versions) {
+                    Some(newest) => crate::lang::fmt(
+                        "Made for {}: Horizon ports mods made for 1.21 and later.",
+                        &[&newest],
+                    ),
+                    None => crate::lang::ui(
+                        "Made for an unknown version: Horizon ports mods made for 1.21 and later.",
+                    )
+                    .to_owned(),
+                })
             } else {
                 Support::Partial(
                     "Not checked yet: the launcher reads its jar to say what of it ports.".into(),

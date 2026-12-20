@@ -8,7 +8,7 @@ pub(super) fn values(settings: &Settings) -> [String; DisplayOption::ALL.len()] 
         if option.margin_preview().is_some() {
             format!("{value}%")
         } else {
-            format!("{} ›", option.choice_name(value))
+            format!("{} ›", crate::lang::get(option.choice_name(value)))
         }
     })
 }

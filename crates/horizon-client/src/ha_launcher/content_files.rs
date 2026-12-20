@@ -150,9 +150,9 @@ pub fn validate(
         Kind::Shaders => shader,
         Kind::Mods => manifest,
     } {
-        return Err(format!(
+        return Err(crate::lang::fmt(
             "Archive is not a {} package (required files must be at the ZIP root)",
-            kind.label()
+            &[&crate::lang::ui(kind.label())],
         )
         .into());
     }
@@ -160,7 +160,7 @@ pub fn validate(
         // Accept both sandboxed code and upstream content-only packages. The
         // shared parser requires mod.wasm unless the manifest grants registries.
         horizon_mod_package::Package::read(path)
-            .map_err(|e| format!("Invalid Horizon mod: {e}"))?;
+            .map_err(|e| crate::lang::fmt("Invalid Horizon mod: {}", &[&e]))?;
     }
     Ok(kind == Kind::Shaders && native_shader)
 }

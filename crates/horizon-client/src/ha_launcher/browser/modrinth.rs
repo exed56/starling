@@ -200,7 +200,7 @@ pub fn version_files(version: &str) -> Result<Vec<FileRef>, String> {
     let v = get(&format!("{API}/version/{}", encode(version)))?;
     parse_version(&v)
         .map(|v| v.files)
-        .ok_or_else(|| format!("Modrinth: no version {version}."))
+        .ok_or_else(|| crate::lang::fmt("Modrinth: no version {}.", &[&version]))
 }
 
 /// Projects' icons in one request (`GET /projects?ids=[…]`, at most 100 ids): id → icon URL, for
@@ -241,7 +241,7 @@ impl Source for Modrinth {
 
     fn project(&self, id: &str) -> Result<Project, String> {
         let p = get(&format!("{API}/project/{}", encode(id)))?;
-        parse_project(&p).ok_or_else(|| format!("Modrinth: {id} is not a pack Horizon loads."))
+        parse_project(&p).ok_or_else(|| crate::lang::fmt("Modrinth: {} is not a pack Horizon loads.", &[&id]))
     }
 
     fn versions(&self, project: &Project) -> Result<Vec<Version>, String> {
@@ -296,12 +296,12 @@ fn get(url: &str) -> Result<Value, String> {
             ureq::Error::Status(429, _) => {
                 "Modrinth asks to slow down: try again in a minute.".into()
             }
-            ureq::Error::Status(code, _) => format!("Modrinth answered {code}."),
-            ureq::Error::Transport(t) => format!("No connection to Modrinth: {t}"),
+            ureq::Error::Status(code, _) => crate::lang::fmt("Modrinth answered {}.", &[&code]),
+            ureq::Error::Transport(t) => crate::lang::fmt("No connection to Modrinth: {}", &[&t]),
         })?;
     response
         .into_json()
-        .map_err(|e| format!("Modrinth's answer wasn't readable: {e}"))
+        .map_err(|e| crate::lang::fmt("Modrinth's answer wasn't readable: {}", &[&e]))
 }
 
 /// Percent-encoding for a query value or a path segment.
